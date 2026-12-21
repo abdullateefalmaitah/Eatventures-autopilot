@@ -1,1 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101713">
+<title>Eatventure AutoPilot</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101713;color:#f4f7f4;font-family:-apple-system,BlinkMacSystemFont,sans-serif;padding:20px 15px 40px}
+.app{max-width:480px;margin:auto}
+header{display:flex;align-items:center;gap:12px;margin-bottom:22px}
+.logo{background:#284c36;padding:13px;border-radius:15px;font-size:25px}
+h1{font-size:21px;margin:0}
+.sub,.note,small{color:#9cac9f}
+.sub{font-size:12px;margin-top:4px}
+.card{background:#1a241e;border:1px solid #304237;border-radius:17px;padding:17px;margin-bottom:14px}
+h2{font-size:15px;margin:0 0 15px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:#26352b;padding:14px;border-radius:12px}
+.stat strong{font-size:25px;display:block;margin-top:6px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:13px 0;font-size:13px}
+.status{display:inline-block;border-radius:20px;background:#244c34;color:#a8efbd;padding:5px 10px;font-size:11px}
+button{border:0;border-radius:11px;padding:14px 12px;background:#397d50;color:white;font-weight:700;font-size:14px;width:100%;margin-top:9px}
+button.secondary{background:#304139}
+button.warning{background:#8c6231}
+button.danger{background:#713d3d}
+button:disabled{opacity:.4}
+.progress{height:9px;background:#354239;border-radius:20px;overflow:hidden}
+.bar{height:100%;background:#62c47e;width:0%;transition:.2s}
+.log{font-size:12px;color:#b8c9bc;line-height:1.8;max-height:130px;overflow:auto}
+.note{font-size:12px;line-height:1.6}
+input[type=file]{width:100%;margin:12px 0;color:white}
+input[type=number]{background:#26352b;color:white;border:1px solid #526658;padding:10px;border-radius:8px;width:90px}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+<div class="logo">🎮</div>
+<div><h1>Eatventure AutoPilot</h1><div class="sub">iPhone companion · V1.1</div></div>
+</header>
 
+<div class="card">
+<div class="row"><h2>Game progress</h2><span class="status" id="status">READY</span></div>
+<div class="stats">
+<div class="stat"><small>Current city</small><strong id="city">1</strong></div>
+<div class="stat"><small>Current station</small><strong id="station">Unknown</strong></div>
+</div>
+<div class="row"><span>Restaurant completion</span><strong id="percent">Unknown</strong></div>
+<div class="progress"><div class="bar" id="bar"></div></div>
+</div>
+
+<div class="card">
+<h2>Automation rules</h2>
+<div class="row"><span>Waiters only</span><span class="status">ON</span></div>
+<div class="row"><span>Chef hiring</span><span class="status">PROHIBITED</span></div>
+<div class="row"><span>Maximum station upgrades</span><span class="status">ON</span></div>
+<div class="row"><span>Next station progression</span><span class="status">ON</span></div>
+<div class="row"><span>Next city progression</span><span class="status">ON</span></div>
+</div>
+
+<div class="card">
+<h2>📷 Automatic station recognition</h2>
+<p class="note">Upload a screenshot of your Eatventure game. The OCR engine will look for visible station numbers, totals and completion indicators.</p>
+<input type="file" id="gameScreenshot" accept="image/*">
+<div id="recognitionStatus" class="note">Waiting for screenshot.</div>
+<div class="stats">
+<div class="stat"><small>Detected station</small><strong id="detectedStation">—</strong></div>
+<div class="stat"><small>Total stations</small><strong id="detectedTotal">Unknown</strong></div>
+</div>
+<div class="row"><span>Maximum status</span><strong id="detectedMax">Unknown</strong></div>
+<div class="row"><span>Restaurant status</span><strong id="detectedComplete">Unknown</strong></div>
+<button onclick="analyzeScreenshot()">ANALYZE SCREENSHOT</button>
+<p class="note" id="recognitionDetails">No screenshot analyzed yet.</p>
+</div>
+
+<div class="card">
+<h2>Station manager</h2>
+<div class="row"><span>Upgrade status</span><strong id="level">Not confirmed</strong></div>
+<div class="progress"><div class="bar" id="upgradeBar"></div></div>
+<button id="maxBtn" onclick="maxStation()">CONFIRM STATION MAXED</button>
+<button class="secondary" id="nextBtn" onclick="nextStation()" disabled>OPEN NEXT STATION</button>
+<p class="note">Upgrade the station in the game manually, then confirm here. The app does not tap or control Eatventure.</p>
+</div>
+
+<div class="card">
+<h2>Staff manager</h2>
+<div class="row"><span>Waiter hire records</span><strong id="waiters">0</strong></div>
+<button onclick="hireWaiter()">RECORD WAITER HIRED</button>
+<p class="note">Record waiter hires only. Chef hiring is never an available action in this app.</p>
+</div>
+
+<div class="card">
+<h2>City progression</h2>
+<div class="row"><span>Completed stations</span><strong id="completed">0</strong></div>
+<div class="row"><span>Total stations</span><strong id="totalDisplay">Unknown</strong></div>
+<div class="row"><span>Restaurant status</span><strong id="cityStatus">In progress</strong></div>
+<button class="warning" id="cityBtn" onclick="nextCity()" disabled>CONFIRM COMPLETION & NEXT CITY</button>
+</div>
+
+<div class="card">
+<h2>AutoPilot controls</h2>
+<button onclick="start()">START PROGRESSION</button>
+<button class="secondary" onclick="pause()">PAUSE</button>
+<button class="danger" onclick="reset()">RESET PROGRESS</button>
+</div>
+
+<div class="card"><h2>Activity log</h2><div class="log" id="log"></div></div>
+<p class="note">Companion application only. Game actions are performed manually. Data is stored in this browser on this device.</p>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script>
+const KEY="eatventure-autopilot-v11";
+const fresh=()=>({
+city:1,station:null,totalStations:null,
+maxed:false,waiters:0,completed:0,
+running:false,logs:["AutoPilot initialized."]
+});
+let data;
+try{data=JSON.parse(localStorage.getItem(KEY))||fresh()}catch(e){data=fresh()}
+
+function log(s){
+data.logs.unshift(new Date().toLocaleTimeString()+" — "+s);
+data.logs=data.logs.slice(0,30);
+}
+function save(){
+try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}
+render();
+}
+function escapeHTML(s){
+return String(s).replace(/[&<>"']/g,c=>({
+"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+}[c]));
+}
+function render(){
+document.getElementById("city").textContent=data.city;
+document.getElementById("station").textContent=data.station??"Unknown";
+document.getElementById("waiters").textContent=data.waiters;
+document.getElementById("completed").textContent=data.completed;
+document.getElementById("totalDisplay").textContent=data.totalStations??"Unknown";
+document.getElementById("percent").textContent=
+data.totalStations?Math.round(data.completed/data.totalStations*100)+"%":"Unknown";
+document.getElementById("bar").style.width=
+data.totalStations?(data.completed/data.totalStations*100)+"%":"0%";
+document.getElementById("level").textContent=data.maxed?"100%":"Not confirmed";
+document.getElementById("upgradeBar").style.width=data.maxed?"100%":"0%";
+document.getElementById("status").textContent=data.running?"RUNNING":"PAUSED";
+document.getElementById("nextBtn").disabled=
+!data.running||!data.maxed||!data.station||
+(data.totalStations!==null&&data.station>=data.totalStations);
+document.getElementById("cityBtn").disabled=
+!data.running||data.totalStations===null||
+data.completed!==data.totalStations;
+document.getElementById("cityStatus").textContent=
+data.totalStations&&data.completed===data.totalStations?"Completed":"In progress";
+document.getElementById("log").innerHTML=
+data.logs.map(x=>"<div>"+escapeHTML(x)+"</div>").join("");
+}
+function start(){data.running=true;log("Progression started.");save()}
+function pause(){data.running=false;log("Progression paused.");save()}
+function maxStation(){
+if(!data.running||!data.station){alert("Start progression and recognize a station first.");return}
+data.maxed=true;log("Station "+data.station+" manually confirmed maxed.");save();
+}
+function nextStation(){
+if(!data.running||!data.maxed||!data.station)return;
+if(data.totalStations!==null&&data.station>=data.totalStations)return;
+data.completed++;
+data.station++;
+data.maxed=false;
+log("Station progression recorded: "+data.station);
+save();
+}
+function hireWaiter(){data.waiters++;log("Waiter hire recorded.");save()}
+function nextCity(){
+if(!data.running||data.totalStations===null||data.completed!==data.totalStations)return;
+data.city++;data.station=null;data.totalStations=null;
+data.completed=0;data.maxed=false;
+log("New city recorded. Waiting for restaurant screenshot.");
+save();
+}
+function reset(){
+if(!confirm("Reset all progress?"))return;
+data=fresh();save();log("Progress reset.");save();
+}
+
+async function analyzeScreenshot(){
+const file=document.getElementById("gameScreenshot").files[0];
+if(!file){alert("Select a game screenshot first.");return}
+if(!window.Tesseract){alert("OCR library is not loaded. Check your internet connection.");return}
+const status=document.getElementById("recognitionStatus");
+status.textContent="Analyzing screenshot...";
+try{
+const result=await Tesseract.recognize(file,"eng",{
+logger:m=>{
+if(m.status==="recognizing text")
+status.textContent="OCR: "+Math.round(m.progress*100)+"%";
+}
+});
+const text=result.data.text;
+const stationMatch=text.match(/station\s*#?\s*(\d+)\s*(?:of|\/)\s*(\d+)/i);
+const singleMatch=text.match(/station\s*#?\s*(\d+)/i);
+const current=stationMatch?Number(stationMatch[1]):
+singleMatch?Number(singleMatch[1]):null;
+const total=stationMatch?Number(stationMatch[2]):null;
+const maxed=/\b(max|maximum|maxed)\b/i.test(text);
+const complete=/restaurant\s*completed|all\s*stations\s*completed|restaurant\s*complete/i.test(text);
+
+document.getElementById("detectedStation").textContent=current??"Not detected";
+document.getElementById("detectedTotal").textContent=total??"Unknown";
+document.getElementById("detectedMax").textContent=maxed?"Possible maximum":"Not confirmed";
+document.getElementById("detectedComplete").textContent=complete?"Possible completion":"Not confirmed";
+document.getElementById("recognitionDetails").textContent="Recognized text: "+text.slice(0,350);
+status.textContent="Screenshot analysis finished.";
+
+if(current!==null&&current>0){
+data.station=current;
+if(total!==null&&total>=current)data.totalStations=total;
+log("OCR recognized station "+current+(total?" of "+total:"; total unknown"));
+save();
+}else{
+log("Screenshot analyzed; station number not recognized.");
+save();
+}
+}catch(e){status.textContent="Recognition error: "+e.message}
+}
+render();
+</script>
+</body>
+</html>
